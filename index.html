@@ -1964,11 +1964,12 @@ function loopBody(now){const dt=Math.min(.05,(now-last)/1000);last=now;quake*=Ma
   fx=fx.filter(f=>(f.puff&&(f.o.position.y+=dt*.6,f.o.scale.multiplyScalar(1+dt*2),f.o.material.opacity=Math.max(0,f.life)),f.life-=dt)>0||(scene.remove(f.o),f.o.geometry.dispose(),false));
   if(state==='cine'){cutscene(dt);ordnance(dt)}if(vm&&(state==='cine'||state==='finale'))vm.visible=false;if(state!=='cine'&&state!=='finale'){view();hud();if(camp)campHud()}nightRoyale(dt);nightLights(dt);lampTick(dt);helmetTick(dt);if(state==='play'||state==='over'){lampCool-=dt;if(lampCool<=0){lampsHit();lampCool=.08}}touchHud();animate(state==='pause'||state==='menu'?0:dt);if(state==='pause'&&nmRain&&NMG&&NMG.visible)rainTick(dt);if(state==='finale')finalePose();tidy();scene.userData.sky.position.set(cam.position.x,0,cam.position.z);renderer.render(scene,cam)}
 // touch controls: left thumb moves, right thumb drags to look, buttons do the rest
-let touchOn=false;
+let touchOn=false,tstick={x:0,y:0}; // tstick: the movement stick's analog position, used for flying in dogfights
 {const pad=$('touch'),stick=$('stick'),knob=$('knob');let move_=null,looks=new Map,firing=null;
   const howPC=$('how').innerHTML;
-  const enable=()=>{if(touchOn)return;touchOn=true;document.body.classList.add('touch');$('how').innerHTML='Left thumb: move (push all the way to sprint)<br>Right thumb: drag to look · FIRE can be dragged to aim<br>SWAP changes weapon · KNIFE takes down an enemy up close<br>In a jeep, SEAT swaps between driving and the M60<br>Push forward into a tower ladder to climb it<br>USE opens doors and boards jeeps, tanks and cannons<br>Red squares are enemy tanks. Brown crates give ammo, white crates heal.<br>Stay inside the gas ring. Best played sideways.';$('cine').querySelector('.bar.b').textContent='Tap to skip'};
+  const enable=()=>{if(touchOn)return;touchOn=true;document.body.classList.add('touch');$('how').innerHTML='Left thumb: move (push all the way to sprint)<br>Right thumb: drag to look · FIRE can be dragged to aim<br>SWAP changes weapon · KNIFE takes down an enemy up close<br>In a jeep, SEAT swaps between driving and the M60<br>In a dogfight the left stick flies the plane<br>Push forward into a tower ladder to climb it<br>USE opens doors and boards jeeps, tanks and cannons<br>Red squares are enemy tanks. Brown crates give ammo, white crates heal.<br>Stay inside the gas ring. Best played sideways.';$('cine').querySelector('.bar.b').textContent='Tap to skip'};
   const drive_=(dx,dy)=>{const l=Math.hypot(dx,dy),m=Math.min(1,l/50),x=l?dx/l*m:0,y=l?dy/l*m:0;knob.style.transform=`translate(${x*38}px,${y*38}px)`;
+    tstick.x=x;tstick.y=y;if(tm&&tm.air){keys.KeyW=keys.KeyS=keys.KeyA=keys.KeyD=keys.ShiftLeft=false;return}
     keys.KeyW=y<-.3;keys.KeyS=y>.4;keys.KeyA=x<-.38;keys.KeyD=x>.38;keys.ShiftLeft=l>66&&y<-.3};
   const turn=(dx,dy)=>{const k=zoom?.0015:.0062;yaw-=dx*k;pitch=Math.max(-.7,Math.min(tm&&tm.air?1.25:.5,pitch-dy*k*.8))};
   const home=()=>{stick.style.left=stick.style.top='';drive_(0,0)};
@@ -1993,7 +1994,7 @@ let touchOn=false;
   button('bPause',()=>pause());
   $('cine').addEventListener('pointerdown',e=>{if(touchOn&&state==='cine'&&intro.t>.4){e.preventDefault();finishIntro()}});
   // pressing W A S D on a real keyboard switches from touch controls back to keyboard and mouse
-  const disable=()=>{if(!touchOn)return;releaseTouch();touchOn=false;document.body.classList.remove('touch');pad.style.display='none';$('how').innerHTML=howPC;try{say('Keyboard and mouse controls')}catch(_){}};
+  const disable=()=>{if(!touchOn)return;releaseTouch();touchOn=false;document.body.classList.remove('touch');pad.style.display='none';$('how').innerHTML=howPC;tstick.x=tstick.y=0;try{say('Keyboard and mouse controls')}catch(_){}if(state==='play')lock()};
   addEventListener('keydown',e=>{if(touchOn&&e.isTrusted&&!e.repeat&&(e.code==='KeyW'||e.code==='KeyA'||e.code==='KeyS'||e.code==='KeyD'))disable()},true);
   addEventListener('touchstart',enable,{passive:true,capture:true});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
@@ -2778,14 +2779,15 @@ function pilotStep(dt){const p=pp;
     if(!p.done&&fallStep(p,dt)){p.done=true;p.g.visible=false}me.x=p.x;me.y=p.y;me.z=p.z;return}
   if(!tm.real)me.hp=Math.min(100,me.hp+dt*1.2);
   if(p.land){p.v=Math.max(0,p.v-(p.v>20?16:10)*dt);p.x=Math.max(SKF[0]-72,Math.min(SKF[0]+72,p.x+Math.sin(p.h)*p.v*dt));p.z=Math.max(SKF[1]-8,Math.min(SKF[1]+8,p.z+Math.cos(p.h)*p.v*dt));p.y=SKFY+1.65;p.ps=0;p.roll*=Math.pow(.02,dt);p.g.position.set(p.x,p.y,p.z);p.g.rotation.set(0,p.h,p.roll,'YXZ');p.g.userData.prop.rotation.z+=dt*Math.max(4,p.v);me.x=p.x;me.y=p.y;me.z=p.z;if(p.v<2&&!tm.over)raidEnd(raidDone(),'landed');return}
-  const sp=p.spec||PLN[0];if(assist){const d=wrapA(yaw-p.h);p.h+=Math.max(-1.5*sp.turn*dt,Math.min(1.5*sp.turn*dt,d));p.roll+=((-Math.max(-.9,Math.min(.9,d*1.2)))-p.roll)*Math.min(1,dt*4);const want=Math.max(-.9,Math.min(.9,pitch));p.ps+=Math.max(-1.2*dt,Math.min(1.2*dt,want-p.ps));p.v+=(55*sp.spd-p.v)*dt;
+  const sp=p.spec||PLN[0],ts=touchOn&&!assist?tstick:null;if(touchOn&&assist){yaw-=tstick.x*1.6*dt;pitch=Math.max(-.7,Math.min(1.25,pitch-tstick.y*.9*dt))}
+  if(assist){const d=wrapA(yaw-p.h);p.h+=Math.max(-1.5*sp.turn*dt,Math.min(1.5*sp.turn*dt,d));p.roll+=((-Math.max(-.9,Math.min(.9,d*1.2)))-p.roll)*Math.min(1,dt*4);const want=Math.max(-.9,Math.min(.9,pitch));p.ps+=Math.max(-1.2*dt,Math.min(1.2*dt,want-p.ps));p.v+=(55*sp.spd-p.v)*dt;
     const dc=Math.hypot(p.x-AIRC[0],p.z-AIRC[1]);if(dc>250)yaw+=wrapA(Math.atan2(AIRC[0]-p.x,AIRC[1]-p.z)-yaw)*Math.min(1,dt*1.6)}
-  else{const dy=wrapA(yaw-p.h);p.rt=Math.max(-1.3,Math.min(1.3,p.rt-dy*1.8));
+  else{const dy=wrapA(yaw-p.h);p.rt=Math.max(-1.3,Math.min(1.3,p.rt-dy*1.8));if(ts){if(Math.abs(ts.x)>.08)p.rt=ts.x*1.15;else p.rt*=Math.pow(.12,dt)}
     const dc=Math.hypot(p.x-AIRC[0],p.z-AIRC[1]);if(dc>(tm.real?560:270)){p.rt=Math.max(-1.1,Math.min(1.1,-wrapA(Math.atan2(AIRC[0]-p.x,AIRC[1]-p.z)-p.h)*2))}
     p.rt*=Math.pow(.88,dt);p.roll+=Math.max(-2.4*dt,Math.min(2.4*dt,p.rt-p.roll));
-    const el=Math.max(-1,Math.min(1,pitch/.55));pitch*=Math.pow(.35,dt);const auth=Math.max(.15,Math.min(1,(p.v-24)/20));p.ps+=el*1.1*sp.elev*auth*dt;
+    const el=Math.max(-1,Math.min(1,pitch/.55-(ts?ts.y*1.1:0)));pitch*=Math.pow(.35,dt);const auth=Math.max(.15,Math.min(1,(p.v-24)/20));p.ps+=el*1.1*sp.elev*auth*dt;
     p.h-=30*sp.turn*Math.tan(Math.max(-1.2,Math.min(1.2,p.roll)))/Math.max(30,p.v)*dt*Math.cos(p.ps*.6);
-    if(keys.KeyW)p.thr=Math.min(1,p.thr+.5*dt);if(keys.KeyS)p.thr=Math.max(0,p.thr-.5*dt);
+    if(ts)p.thr+=(.85-p.thr)*Math.min(1,dt*1.5);else{if(keys.KeyW)p.thr=Math.min(1,p.thr+.5*dt);if(keys.KeyS)p.thr=Math.max(0,p.thr-.5*dt)}
     p.v+=(sp.pw*p.thr*(tm.real?p.eng*(p.fuel>0?1:0):1)-.006*p.v*p.v-9*Math.sin(p.ps))*dt;p.stall=p.v<33;if(p.stall)p.ps-=(33-p.v)/10*.9*dt;
     p.v=Math.max(14,Math.min(110,p.v))}
   if(tm.real)raidDmg(p,dt);
