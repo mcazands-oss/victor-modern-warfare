@@ -1966,7 +1966,7 @@ function loopBody(now){const dt=Math.min(.05,(now-last)/1000);last=now;quake*=Ma
 // touch controls: left thumb moves, right thumb drags to look, buttons do the rest
 let touchOn=false,tstick={x:0,y:0}; // tstick: the movement stick's analog position, used for flying in dogfights
 {const pad=$('touch'),stick=$('stick'),knob=$('knob');let move_=null,looks=new Map,firing=null;
-  const howPC=$('how').innerHTML;
+  const howPC=$('how').innerHTML;let pcKeys=false; // once W A S D was used, finger swipes and taps no longer bring the touch controls back
   const enable=()=>{if(touchOn)return;touchOn=true;document.body.classList.add('touch');$('how').innerHTML='Left thumb: move (push all the way to sprint)<br>Right thumb: drag to look · FIRE can be dragged to aim<br>SWAP changes weapon · KNIFE takes down an enemy up close<br>In a jeep, SEAT swaps between driving and the M60<br>In a dogfight the left stick flies the plane<br>Push forward into a tower ladder to climb it<br>USE opens doors and boards jeeps, tanks and cannons<br>Red squares are enemy tanks. Brown crates give ammo, white crates heal.<br>Stay inside the gas ring. Best played sideways.';$('cine').querySelector('.bar.b').textContent='Tap to skip'};
   const drive_=(dx,dy)=>{const l=Math.hypot(dx,dy),m=Math.min(1,l/50),x=l?dx/l*m:0,y=l?dy/l*m:0;knob.style.transform=`translate(${x*38}px,${y*38}px)`;
     tstick.x=x;tstick.y=y;if(tm&&tm.air){keys.KeyW=keys.KeyS=keys.KeyA=keys.KeyD=keys.ShiftLeft=false;return}
@@ -1994,9 +1994,9 @@ let touchOn=false,tstick={x:0,y:0}; // tstick: the movement stick's analog posit
   button('bPause',()=>pause());
   $('cine').addEventListener('pointerdown',e=>{if(touchOn&&state==='cine'&&intro.t>.4){e.preventDefault();finishIntro()}});
   // pressing W A S D on a real keyboard switches from touch controls back to keyboard and mouse
-  const disable=()=>{if(!touchOn)return;releaseTouch();touchOn=false;document.body.classList.remove('touch');pad.style.display='none';$('how').innerHTML=howPC;tstick.x=tstick.y=0;try{say('Keyboard and mouse controls')}catch(_){}if(state==='play')lock()};
+  const disable=()=>{if(!touchOn)return;pcKeys=true;releaseTouch();touchOn=false;document.body.classList.remove('touch');pad.style.display='none';$('how').innerHTML=howPC;tstick.x=tstick.y=0;try{say('Keyboard and mouse controls')}catch(_){}if(state==='play')lock()};
   addEventListener('keydown',e=>{if(touchOn&&e.isTrusted&&!e.repeat&&(e.code==='KeyW'||e.code==='KeyA'||e.code==='KeyS'||e.code==='KeyD'))disable()},true);
-  addEventListener('touchstart',enable,{passive:true,capture:true});
+  addEventListener('touchstart',()=>{if(!pcKeys)enable()},{passive:true,capture:true});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
   addEventListener('gesturestart',e=>e.preventDefault());
   if(MOBILE)enable();
