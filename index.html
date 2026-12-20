@@ -1997,6 +1997,13 @@ let touchOn=false,tstick={x:0,y:0}; // tstick: the movement stick's analog posit
   const disable=()=>{if(!touchOn)return;pcKeys=true;releaseTouch();touchOn=false;document.body.classList.remove('touch');pad.style.display='none';$('how').innerHTML=howPC;tstick.x=tstick.y=0;try{say('Keyboard and mouse controls')}catch(_){}if(state==='play')lock()};
   addEventListener('keydown',e=>{if(touchOn&&e.isTrusted&&!e.repeat&&(e.code==='KeyW'||e.code==='KeyA'||e.code==='KeyS'||e.code==='KeyD'))disable()},true);
   addEventListener('touchstart',()=>{if(!pcKeys)enable()},{passive:true,capture:true});
+  // after W A S D: a finger swipe turns the view like a mouse, the pointer arrow is hidden, and stray mouse events from touches are ignored
+  let swipe=null;window.lastTouchT=0;
+  const cur=document.createElement('style');cur.textContent='body.pcm,body.pcm *{cursor:none!important}body.pcm canvas{touch-action:none}';document.head.appendChild(cur);
+  addEventListener('pointerdown',e=>{if(e.pointerType==='touch'){window.lastTouchT=performance.now();if(pcKeys&&!touchOn&&state==='play')swipe={id:e.pointerId,x:e.clientX,y:e.clientY}}},true);
+  addEventListener('pointermove',e=>{if(e.pointerType!=='touch')return;window.lastTouchT=performance.now();if(swipe&&e.pointerId===swipe.id&&pcKeys&&!touchOn&&state==='play'){turn(e.clientX-swipe.x,e.clientY-swipe.y);swipe.x=e.clientX;swipe.y=e.clientY}},true);
+  for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(swipe&&e.pointerId===swipe.id)swipe=null;if(e.pointerType==='touch')window.lastTouchT=performance.now()},true);
+  setInterval(()=>document.body.classList.toggle('pcm',pcKeys&&!touchOn&&state==='play'),200);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
   addEventListener('gesturestart',e=>e.preventDefault());
   if(MOBILE)enable();
@@ -2073,7 +2080,7 @@ addEventListener('keydown',e=>{if(state==='cine'){if((e.code==='Enter'||e.code==
 addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyZ')zoom=false});
 addEventListener('keydown',e=>{if(state!=='play'||!me||me.dead)return;if(e.code==='KeyZ')zoom=true;
   if(e.code==='KeyC'&&!e.repeat&&!me.car&&!me.gun&&!me.ladder&&!(tm&&tm.air))me.crouch=!me.crouch});
-addEventListener('mousemove',e=>{if(state!=='play'||!(locked||noLock||e.buttons))return;const s=zoom?.0009:.0025;yaw-=e.movementX*s;pitch=Math.max(-.7,Math.min(tm&&tm.air?1.25:.5,pitch-e.movementY*s))});
+addEventListener('mousemove',e=>{if(state!=='play'||!(locked||noLock||e.buttons)||performance.now()-window.lastTouchT<700)return;const s=zoom?.0009:.0025;yaw-=e.movementX*s;pitch=Math.max(-.7,Math.min(tm&&tm.air?1.25:.5,pitch-e.movementY*s))});
 let trig=false;addEventListener('wheel',e=>{if(state!=='menu'&&(state==='play'||document.pointerLockElement))e.preventDefault()},{passive:false});addEventListener('mouseup',e=>{if(e.button===0)trig=false});addEventListener('blur',()=>trig=false);
 el.addEventListener('mousedown',e=>{if(state!=='play')return;if(!locked){lock();setTimeout(()=>{if(!locked&&state==='play'&&!touchOn)noLock=true},600)}if(e.button===0){trig=true;fire()}});
 addEventListener('mouseup',e=>{});
