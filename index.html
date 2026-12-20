@@ -1424,7 +1424,7 @@ function ordnance(dt){
     if(b.grow){b.v.multiplyScalar(Math.pow(b.drag||.15,dt));b.o.scale.multiplyScalar(1+b.grow*dt*.5)}
     if(b.o.isSprite){const u=1-b.life/b.max;b.v.y+=b.buoy*dt;b.o.material.rotation+=b.spin*dt;if(b.c0)b.o.material.color.copy(b.c0).lerp(b.c1,Math.min(1,u*1.4));
       b.o.material.opacity=Math.min(1,b.base*(b.life/b.max)*(b.pop?Math.min(1,u/b.pop):1))}
-    else b.o.material.opacity=Math.min(.95,b.base*b.life/b.max)}
+    else{if(b.rot&&b.v.lengthSq()>.01)b.o.rotation.set(b.o.rotation.x+b.rot.x*dt,b.o.rotation.y+b.rot.y*dt,b.o.rotation.z+b.rot.z*dt);b.o.material.opacity=Math.min(.95,b.base*(b.hold?Math.min(1,b.life/b.max*4):b.life/b.max))}}
 }
 function clearOrdnance(){shells.forEach(q=>scene.remove(q.o));booms.forEach(b=>scene.remove(b.o));shells=[];booms=[];quake=0}
 
@@ -1651,9 +1651,14 @@ function impactFx(pt,dir){
   const P=pt.clone().addScaledVector(n,.08);
   if(kind==='metal'){for(let i=0;i<6;i++){const v=up.clone().multiplyScalar(R(1.5,4)).add(new V(R(-3,3),R(-1,3),R(-3,3)));spr('spark',P,v,R(.1,.22),R(.18,.4),{add:1,grav:14,c0:0xffe7a8,c1:0xff7a20})}
     spr('smoke',P,up.clone().multiplyScalar(.6),R(.3,.5),.4,{grow:1,op:.3,c0:0x9a9a9a});return}
-  const T={dirt:{c:[0xb08a55,0x7a5a34],n:6,sz:[.9,1.6],chip:0x7a5a38},asphalt:{c:[0x9a9a98,0x666664],n:5,sz:[.7,1.2],chip:0x3a3a3a},stone:{c:[0xe0d8c4,0xb0a690],n:5,sz:[.6,1.1],chip:0xb8ae98}}[kind];
-  for(let i=0;i<T.n;i++){const v=up.clone().multiplyScalar(R(.8,2.6)).add(new V(R(-1,1),R(-.2,.8),R(-1,1)));spr('dust',P.clone().add(new V(R(-.1,.1),R(0,.1),R(-.1,.1))),v,R(T.sz[0],T.sz[1]),R(.45,.9),{grow:R(.6,1.2),spin:R(-1.5,1.5),op:R(.7,.95),buoy:R(.4,1.2),drag:.3,pop:.1,c0:T.c[0],c1:T.c[1]})}
-  for(let i=0;i<5;i++)bit(new THREE.BoxGeometry(.035,.035,.035),glow(T.chip,1),P,up.clone().multiplyScalar(R(1.5,4)).add(new V(R(-1.6,1.6),R(0,1.5),R(-1.6,1.6))),R(.4,.8),0,16)}
+  const T={dirt:{k:[0x8a6a42,0x6e5233,0x9a7a4c,0x5a4228],n:[9,14],sz:[.1,.26],pf:.5,pc:[0xb08a55,0x7a5a34]},asphalt:{k:[0x3a3a3a,0x2c2c2c,0x55524e,0x1e1e1e],n:[8,12],sz:[.08,.2],pf:.4,pc:[0x9a9a98,0x666664]},stone:{k:[0xcfc7b4,0xb8ae98,0x9c9380,0xe0d8c4,0x7c766a],n:[9,14],sz:[.08,.22],pf:.45,pc:[0xe0d8c4,0xb0a690]}}[kind];
+  const cnt=Math.round(R(T.n[0],T.n[1]));
+  for(let i=0;i<cnt;i++){const w=R(T.sz[0],T.sz[1]),g=new THREE.BoxGeometry(w*R(.7,1.4),w*R(.6,1.2),w*R(.7,1.4)),
+    v=up.clone().multiplyScalar(R(2,6.5)).add(new V(R(-2.8,2.8),R(0,2),R(-2.8,2.8)));
+    bit(g,glow(T.k[Math.random()*T.k.length|0],1),P.clone().add(new V(R(-.08,.08),R(0,.08),R(-.08,.08))),v,R(.9,1.7),0,17);
+    const q=booms[booms.length-1];q.hold=1;q.rot=new V(R(-14,14),R(-14,14),R(-14,14))}
+  const nd=Math.random()<.6?2:1;
+  for(let i=0;i<nd;i++)spr('dust',P,up.clone().multiplyScalar(R(.5,1.5)).add(new V(R(-.5,.5),0,R(-.5,.5))),R(.45,.8),R(.35,.6),{grow:1,spin:R(-1,1),op:T.pf,buoy:.6,drag:.3,pop:.1,c0:T.pc[0],c1:T.pc[1]})}
 function tracer(a,b){const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints([a,b]),new THREE.LineBasicMaterial({color:0xffe39a}));scene.add(l);fx.push({o:l,life:.08})}
 let ac;function bang(d){try{ac=ac||new AudioContext();const n=ac.createBuffer(1,ac.sampleRate*.2,ac.sampleRate),a=n.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*Math.exp(-i/(a.length*.15));const s=ac.createBufferSource(),v=ac.createGain();s.buffer=n;v.gain.value=.25/(1+d*.12);s.connect(v).connect(ac.destination);s.start()}catch(e){}}
 function hack(){try{if(!ac)return;for(const at of[0,.22]){const n=ac.createBuffer(1,ac.sampleRate*.16,ac.sampleRate),a=n.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*Math.sin(Math.min(1,i/400)*1.57)*Math.exp(-i/(a.length*.25));const s=ac.createBufferSource(),f=ac.createBiquadFilter(),v=ac.createGain();s.buffer=n;f.type='bandpass';f.frequency.value=R(450,650);f.Q.value=1.5;v.gain.value=.9;s.connect(f).connect(v).connect(ac.destination);s.start(ac.currentTime+at)}}catch(e){}}
