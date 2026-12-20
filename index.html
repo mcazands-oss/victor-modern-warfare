@@ -2073,14 +2073,19 @@ function labelResume(){unlabel();resumeTile=$(camp?'campaign':DEEP?'deep':!tm?'p
 $('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b!==resumeTile&&!(b===$('play')&&state==='over'))DEEP=false;if(!b||state!=='pause'){unlabel();return}
   if(b===resumeTile){e.stopPropagation();unlabel();$('play').onclick();return}
   unlabel();if(b===$('play'))$('home').onclick() /* a different mode: leave this game first */},true);
-let locked=false,noLock=false; // noLock: this browser refused pointer lock, so the mouse turns you freely instead
+let locked=false,noLock=false,edgeMX=0,edgeMY=0; // noLock: this browser refused pointer lock, so the mouse turns you freely instead
 document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement){locked=true;noLock=false}else if(locked){locked=false;pause()}});
 document.addEventListener('pointerlockerror',()=>{if(state==='play')noLock=true});
-addEventListener('keydown',e=>{if(state==='cine'){if((e.code==='Enter'||e.code==='Space')&&!e.repeat&&intro.t>.4){e.preventDefault();finishIntro()}return}keys[e.code]=true;if(e.code==='KeyR')reloadHeld();if(e.code==='KeyQ'&&!e.repeat)knife();if(e.code==='Digit1')equip(0);if(e.code==='Digit2'&&state==='play'&&!me.car&&!me.gun&&!(tm&&tm.air))equip(1);if(e.code==='KeyM'&&!e.repeat)toggleMusic();if(e.code==='KeyV'&&!e.repeat&&state==='play'&&!(tm&&tm.air))fpv=!fpv;if(e.code==='KeyE'&&!e.repeat)toggleCar();if(e.code==='KeyF'&&!e.repeat)swapSeat();if(e.code==='Escape')pause();if(e.code==='Space')e.preventDefault()});
+addEventListener('keydown',e=>{if(state==='cine'){if((e.code==='Enter'||e.code==='Space')&&!e.repeat&&intro.t>.4){e.preventDefault();finishIntro()}return}keys[e.code]=true;if(!locked&&state==='play'&&!touchOn&&'WASD'.includes(e.code.slice(3))&&e.code.length===4)lock();if(e.code==='KeyR')reloadHeld();if(e.code==='KeyQ'&&!e.repeat)knife();if(e.code==='Digit1')equip(0);if(e.code==='Digit2'&&state==='play'&&!me.car&&!me.gun&&!(tm&&tm.air))equip(1);if(e.code==='KeyM'&&!e.repeat)toggleMusic();if(e.code==='KeyV'&&!e.repeat&&state==='play'&&!(tm&&tm.air))fpv=!fpv;if(e.code==='KeyE'&&!e.repeat)toggleCar();if(e.code==='KeyF'&&!e.repeat)swapSeat();if(e.code==='Escape')pause();if(e.code==='Space')e.preventDefault()});
 addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyZ')zoom=false});
 addEventListener('keydown',e=>{if(state!=='play'||!me||me.dead)return;if(e.code==='KeyZ')zoom=true;
   if(e.code==='KeyC'&&!e.repeat&&!me.car&&!me.gun&&!me.ladder&&!(tm&&tm.air))me.crouch=!me.crouch});
-addEventListener('mousemove',e=>{if(state!=='play'||!(locked||noLock||e.buttons)||performance.now()-window.lastTouchT<700)return;const s=zoom?.0009:.0025;yaw-=e.movementX*s;pitch=Math.max(-.7,Math.min(tm&&tm.air?1.25:.5,pitch-e.movementY*s))});
+addEventListener('mousemove',e=>{if(state!=='play'||!(locked||noLock||e.buttons)||performance.now()-window.lastTouchT<700)return;const s=zoom?.0009:.0025;let mx=e.movementX,my=e.movementY;
+  if(!locked){ // no pointer lock (trackpads on tablets): at the screen edge the pointer stops moving, so keep turning at the speed of the swipe
+    if(mx)edgeMX=mx;if(my)edgeMY=my;
+    if(!mx&&(e.clientX<=1&&edgeMX<0||e.clientX>=innerWidth-2&&edgeMX>0))mx=edgeMX;
+    if(!my&&(e.clientY<=1&&edgeMY<0||e.clientY>=innerHeight-2&&edgeMY>0))my=edgeMY}
+  yaw-=mx*s;pitch=Math.max(-.7,Math.min(tm&&tm.air?1.25:.5,pitch-my*s))});
 let trig=false;addEventListener('wheel',e=>{if(state!=='menu'&&(state==='play'||document.pointerLockElement))e.preventDefault()},{passive:false});addEventListener('mouseup',e=>{if(e.button===0)trig=false});addEventListener('blur',()=>trig=false);
 el.addEventListener('mousedown',e=>{if(state!=='play')return;if(!locked){lock();setTimeout(()=>{if(!locked&&state==='play'&&!touchOn)noLock=true},600)}if(e.button===0){trig=true;fire()}});
 addEventListener('mouseup',e=>{});
