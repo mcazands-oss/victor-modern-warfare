@@ -1227,6 +1227,7 @@ function gunSeat(u){const c=u.car;if(c.tank){c.g.updateMatrixWorld(true);const p
 function jeepShot(c,u,target,dmg){if(u===me||Math.hypot(c.x-me.x,c.z-me.z)<25)stir();c.mg.updateWorldMatrix(true,false);const from=c.mg.localToWorld(c.muzzle?c.muzzle.clone():new V(0,.01,.95)),dir=target.clone().sub(from).normalize(),r=cast(new THREE.Ray(from,dir),130,u);
   tracer(from,r.point);breakAlong(from,dir,r.d);lampAlong(from,dir,r.d);bang(u===me?0:Math.hypot(c.x-me.x,c.z-me.z));
   if(r.plane)planeHit(r.plane,14,r.point);
+  if(u===me&&!r.hit&&!r.plane&&r.d<125)impactFx(r.point,dir);
   if(r.hit){if(u===me){spray(r.point,dir);$('cross').textContent='✕';setTimeout(()=>$('cross').textContent='+',150)}hurt(r.hit,dmg*(r.hit.head?2:1),u)}}
 function jeepFire(){const c=me.car;if(c.gload>0||state!=='play')return;c.gload=.1;view();let d=cam.getWorldDirection(new V);if(touchOn){const q=aimAt(zoom?1.8:3.5);if(q)d=q.dir}
   const o=cam.position.clone().addScaledVector(d,cam.position.distanceTo(new V(me.x,me.y+1.8,me.z))+1.5);jeepShot(c,me,cast(new THREE.Ray(o,d),160,me).point,28);quake=Math.max(quake,.05)}
@@ -1286,18 +1287,19 @@ function glow(c,o=1){return new THREE.MeshBasicMaterial({color:c,transparent:tru
 function bit(geo,m,p,v,life,grow,grav){const o=new THREE.Mesh(geo,m);o.position.copy(p);scene.add(o);booms.push({o,v,life,max:life,grow,grav,base:m.opacity})}
 const ball=(r,c,o)=>[new THREE.SphereGeometry(r,10,8),glow(c,o)];
 // soft procedural cloud textures (a few random variants of each) so explosions are billowy, not stacks of spheres
-const fxTex={fire:[],smoke:[],spark:null};
+const fxTex={fire:[],smoke:[],dust:[],spark:null};
 function fxMake(kind){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
   const blob=(px,py,r,stops)=>{const g=x.createRadialGradient(px,py,0,px,py,r);stops.forEach(([t,col])=>g.addColorStop(t,col));x.fillStyle=g;x.fillRect(0,0,128,128)};
   if(kind==='spark'){blob(64,64,60,[[0,'rgba(255,255,255,1)'],[.25,'rgba(255,220,140,.8)'],[1,'rgba(255,120,20,0)']]);return c}
   const n=6+(Math.random()*4|0);
   for(let i=0;i<n;i++){const a=Math.random()*6.283,d=Math.random()*(kind==='fire'?22:28),px=64+Math.cos(a)*d,py=64+Math.sin(a)*d,r=24+Math.random()*(kind==='fire'?22:26);
     if(kind==='fire')blob(px,py,r,[[0,'rgba(255,250,215,.9)'],[.35,'rgba(255,190,80,.7)'],[.7,'rgba(230,80,20,.35)'],[1,'rgba(120,20,0,0)']]);
+    else if(kind==='dust')blob(px,py,r+10,[[0,'rgba(255,255,255,.85)'],[.5,'rgba(255,255,255,.4)'],[1,'rgba(255,255,255,0)']]);
     else{const v=90+(Math.random()*50|0);blob(px,py,r,[[0,`rgba(${v},${v-4},${v-8},.55)`],[.6,`rgba(${v-25},${v-28},${v-30},.28)`],[1,'rgba(40,40,40,0)']])}}
   return c}
 function fxTexGet(kind){if(kind==='spark'){if(!fxTex.spark)fxTex.spark=new THREE.CanvasTexture(fxMake('spark'));return fxTex.spark}
   const a=fxTex[kind];if(a.length<5)a.push(new THREE.CanvasTexture(fxMake(kind)));return a[Math.random()*a.length|0]}
-function spr(kind,p,v,size,life,o={}){const m=new THREE.SpriteMaterial({map:fxTexGet(kind),transparent:true,depthWrite:false,blending:o.add?THREE.AdditiveBlending:THREE.NormalBlending,color:o.c0||0xffffff,rotation:Math.random()*6.283,fog:true,opacity:0});
+function spr(kind,p,v,size,life,o={}){const m=new THREE.SpriteMaterial({map:fxTexGet(kind),transparent:true,depthWrite:false,blending:o.add?THREE.AdditiveBlending:THREE.NormalBlending,color:o.c0||0xffffff,rotation:Math.random()*6.283,fog:false,opacity:0});
   const q=new THREE.Sprite(m);q.position.copy(p);q.scale.set(size,size,1);scene.add(q);
   booms.push({o:q,v,life,max:life,grow:o.grow||0,grav:o.grav||0,base:o.op==null?1:o.op,spin:o.spin||0,buoy:o.buoy||0,drag:o.drag||.15,c0:o.c0&&new THREE.Color(o.c0),c1:o.c1&&new THREE.Color(o.c1),pop:o.pop||0})}
 function cannon(){
@@ -1637,6 +1639,21 @@ function reset(){
   const h=houses[0];if(!tm&&!DEEP)for(const o of[9,8,10,12])if(!blocked(h.x,h.z+o,.5)){me.x=h.x;me.z=h.z+o;me.y=gy(me.x,me.z);yaw=Math.PI;break}
   cars.forEach(c=>settle(c,0));if((tm&&tm.nml||NMC)&&!NMG)nmBuild();if(NMG)NMG.visible=!!(tm&&tm.nml||NMC);if(thick()&&!JG)jungleBuild();if(JG)JG.visible=thick();if(tm)tmStart();
 }
+// little puffs where YOUR bullets land: each surface kicks up its own kind of dust, chips or sparks
+function impactFx(pt,dir){
+  let kind='dirt';
+  const hitCar=cars.find(c=>!c.dead&&(c.heli?Math.hypot(c.x-pt.x,c.y-pt.y,c.z-pt.z)<3.2:Math.hypot(c.x-pt.x,c.z-pt.z)<(c.tank?3.4:2.5)&&pt.y>gy(c.x,c.z)-.2&&pt.y<gy(c.x,c.z)+(c.tank?3.2:2.6)));
+  if(hitCar)kind='metal';
+  else if(solids.some(b=>b.distanceToPoint(pt)<.2))kind='stone';
+  else if(pt.y-gy(pt.x,pt.z)<.6)kind=onRoad(pt.x,pt.z)?'asphalt':'dirt';
+  else return;
+  const n=dir.clone().multiplyScalar(-1),up=kind==='dirt'||kind==='asphalt'?new V(0,1,0):n.clone();
+  const P=pt.clone().addScaledVector(n,.08);
+  if(kind==='metal'){for(let i=0;i<6;i++){const v=up.clone().multiplyScalar(R(1.5,4)).add(new V(R(-3,3),R(-1,3),R(-3,3)));spr('spark',P,v,R(.1,.22),R(.18,.4),{add:1,grav:14,c0:0xffe7a8,c1:0xff7a20})}
+    spr('smoke',P,up.clone().multiplyScalar(.6),R(.3,.5),.4,{grow:1,op:.3,c0:0x9a9a9a});return}
+  const T={dirt:{c:[0xb08a55,0x7a5a34],n:6,sz:[.9,1.6],chip:0x7a5a38},asphalt:{c:[0x9a9a98,0x666664],n:5,sz:[.7,1.2],chip:0x3a3a3a},stone:{c:[0xe0d8c4,0xb0a690],n:5,sz:[.6,1.1],chip:0xb8ae98}}[kind];
+  for(let i=0;i<T.n;i++){const v=up.clone().multiplyScalar(R(.8,2.6)).add(new V(R(-1,1),R(-.2,.8),R(-1,1)));spr('dust',P.clone().add(new V(R(-.1,.1),R(0,.1),R(-.1,.1))),v,R(T.sz[0],T.sz[1]),R(.45,.9),{grow:R(.6,1.2),spin:R(-1.5,1.5),op:R(.7,.95),buoy:R(.4,1.2),drag:.3,pop:.1,c0:T.c[0],c1:T.c[1]})}
+  for(let i=0;i<5;i++)bit(new THREE.BoxGeometry(.035,.035,.035),glow(T.chip,1),P,up.clone().multiplyScalar(R(1.5,4)).add(new V(R(-1.6,1.6),R(0,1.5),R(-1.6,1.6))),R(.4,.8),0,16)}
 function tracer(a,b){const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints([a,b]),new THREE.LineBasicMaterial({color:0xffe39a}));scene.add(l);fx.push({o:l,life:.08})}
 let ac;function bang(d){try{ac=ac||new AudioContext();const n=ac.createBuffer(1,ac.sampleRate*.2,ac.sampleRate),a=n.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*Math.exp(-i/(a.length*.15));const s=ac.createBufferSource(),v=ac.createGain();s.buffer=n;v.gain.value=.25/(1+d*.12);s.connect(v).connect(ac.destination);s.start()}catch(e){}}
 function hack(){try{if(!ac)return;for(const at of[0,.22]){const n=ac.createBuffer(1,ac.sampleRate*.16,ac.sampleRate),a=n.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*Math.sin(Math.min(1,i/400)*1.57)*Math.exp(-i/(a.length*.25));const s=ac.createBufferSource(),f=ac.createBiquadFilter(),v=ac.createGain();s.buffer=n;f.type='bandpass';f.frequency.value=R(450,650);f.Q.value=1.5;v.gain.value=.9;s.connect(f).connect(v).connect(ac.destination);s.start(ac.currentTime+at)}}catch(e){}}
@@ -1781,6 +1798,7 @@ function fireSec(target){secReady();const k=SEC[0],u=me;
   const from=new V(u.x,u.y+1.45-(u.crouch?.45:0),u.z),dir=target.clone().sub(from).normalize(),r=cast(new THREE.Ray(from,dir),90,u);
   bang(0);if(!fpShot(r.point))tracer(from.clone().addScaledVector(dir,1.1),r.point);breakAlong(from,dir,r.d);lampAlong(from,dir,r.d);
   if(r.plane)planeHit(r.plane,10,r.point);
+  if(!r.hit&&!r.plane&&r.d<85)impactFx(r.point,dir);
   if(r.hit){const v=r.hit,head=!!v.head;spray(r.point,dir);if(!v.car)stain(v.x+dir.x*.6,v.z+dir.z*.6,floorAt(v)+.09);hitInfo={u:v,head,dir:dir.clone(),y:r.point.y};hurt(v,head?90:30,u);hitInfo=null;$('cross').textContent='✕';setTimeout(()=>$('cross').textContent='+',150)}
   if(!u.sc)reloadHeld()}
 function knifeTarget(){if(!me||me.dead||me.rag||me.dust>0||me.car||me.gun||tm&&tm.air||camp&&(camp.scene||camp.holding||camp.bar!==null))return null;
@@ -1809,6 +1827,7 @@ function shoot(u,target){
   const from=new V(u.x,u.y+1.45-(u.crouch?.45:0),u.z),dir=target.clone().sub(from).normalize(),r=cast(new THREE.Ray(from,dir),160,u);
   let tf=from.clone().addScaledVector(dir,1.2);if(u===me&&me.mgShot&&me.gun){me.gun.pivot.updateWorldMatrix(true,false);tf=me.gun.pivot.localToWorld(new V(0,.01,1.32))}if(!(u===me&&!me.mgShot&&fpShot(r.point)))tracer(tf,r.point);breakAlong(from,dir,r.d);lampAlong(from,dir,r.d);bang(u===me?0:Math.hypot(u.x-me.x,u.z-me.z));
   if(r.plane){planeHit(r.plane,u===me?(me.mgShot?14:34):14,r.point);if(u===me){$('cross').textContent='✕';setTimeout(()=>$('cross').textContent='+',150)}}
+  if(u===me&&!r.hit&&!r.plane&&r.d<150)impactFx(r.point,dir);
   if(r.hit){if(u===me){spray(r.point,dir);if(!r.hit.car)stain(r.hit.x+dir.x*.6,r.hit.z+dir.z*.6,floorAt(r.hit)+.09)}hitInfo={u:r.hit,head:!!r.hit.head,dir:dir.clone(),y:r.point.y};hurt(r.hit,u===me?(me.mgShot?(r.hit.head?55:22):r.hit.head?100:34):R(12,24)*(tm&&tm.nml?1.25:1),u);hitInfo=null;if(u===me){$('cross').textContent='✕';setTimeout(()=>$('cross').textContent='+',150)}}
   if(!u.clip)reload(u)
 }
@@ -2198,6 +2217,7 @@ function heliGun(c){
   const o=cam.position.clone().addScaledVector(d,cam.position.distanceTo(new V(c.x,c.y+2,c.z))+2),aim=cast(new THREE.Ray(o,d),160,me).point;
   const from=new V(c.x+Math.sin(c.dir)*3,c.y+.7,c.z+Math.cos(c.dir)*3),dir=aim.sub(from).normalize(),r=cast(new THREE.Ray(from,dir),160,me);
   tracer(from,r.point);breakAlong(from,dir,r.d);bang(0);
+  if(!r.hit&&!r.plane&&r.d<155)impactFx(r.point,dir);
   if(r.hit&&r.hit!==me){spray(r.point,dir);hurt(r.hit,30,me)}}
 
 function hueyTick(dt){
