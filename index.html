@@ -1285,6 +1285,21 @@ function aimPoint(){view();const d=cam.getWorldDirection(new V),skip=me.gun?2.6:
 function glow(c,o=1){return new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false})}
 function bit(geo,m,p,v,life,grow,grav){const o=new THREE.Mesh(geo,m);o.position.copy(p);scene.add(o);booms.push({o,v,life,max:life,grow,grav,base:m.opacity})}
 const ball=(r,c,o)=>[new THREE.SphereGeometry(r,10,8),glow(c,o)];
+// soft procedural cloud textures (a few random variants of each) so explosions are billowy, not stacks of spheres
+const fxTex={fire:[],smoke:[],spark:null};
+function fxMake(kind){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');
+  const blob=(px,py,r,stops)=>{const g=x.createRadialGradient(px,py,0,px,py,r);stops.forEach(([t,col])=>g.addColorStop(t,col));x.fillStyle=g;x.fillRect(0,0,128,128)};
+  if(kind==='spark'){blob(64,64,60,[[0,'rgba(255,255,255,1)'],[.25,'rgba(255,220,140,.8)'],[1,'rgba(255,120,20,0)']]);return c}
+  const n=6+(Math.random()*4|0);
+  for(let i=0;i<n;i++){const a=Math.random()*6.283,d=Math.random()*(kind==='fire'?22:28),px=64+Math.cos(a)*d,py=64+Math.sin(a)*d,r=24+Math.random()*(kind==='fire'?22:26);
+    if(kind==='fire')blob(px,py,r,[[0,'rgba(255,250,215,.9)'],[.35,'rgba(255,190,80,.7)'],[.7,'rgba(230,80,20,.35)'],[1,'rgba(120,20,0,0)']]);
+    else{const v=90+(Math.random()*50|0);blob(px,py,r,[[0,`rgba(${v},${v-4},${v-8},.55)`],[.6,`rgba(${v-25},${v-28},${v-30},.28)`],[1,'rgba(40,40,40,0)']])}}
+  return c}
+function fxTexGet(kind){if(kind==='spark'){if(!fxTex.spark)fxTex.spark=new THREE.CanvasTexture(fxMake('spark'));return fxTex.spark}
+  const a=fxTex[kind];if(a.length<5)a.push(new THREE.CanvasTexture(fxMake(kind)));return a[Math.random()*a.length|0]}
+function spr(kind,p,v,size,life,o={}){const m=new THREE.SpriteMaterial({map:fxTexGet(kind),transparent:true,depthWrite:false,blending:o.add?THREE.AdditiveBlending:THREE.NormalBlending,color:o.c0||0xffffff,rotation:Math.random()*6.283,fog:true,opacity:0});
+  const q=new THREE.Sprite(m);q.position.copy(p);q.scale.set(size,size,1);scene.add(q);
+  booms.push({o:q,v,life,max:life,grow:o.grow||0,grav:o.grav||0,base:o.op==null?1:o.op,spin:o.spin||0,buoy:o.buoy||0,drag:o.drag||.15,c0:o.c0&&new THREE.Color(o.c0),c1:o.c1&&new THREE.Color(o.c1),pop:o.pop||0})}
 function cannon(){
   const c=me.car;if(c.load>0||state!=='play')return;c.load=2;
   launch(c,aimPoint(),me);quake=Math.max(quake,.35)
@@ -1308,9 +1323,18 @@ function explode(p,by,own){
   shellWalls(p,by);
   const near=Math.hypot(p.x-me.x,p.z-me.z);if(near<35)stir();boom(near,1.1);quake=Math.max(quake,Math.min(1,14/(near+4)));
   const at=p.clone();at.y=Math.max(gy(p.x,p.z)+.6,at.y);
-  bit(...ball(1.4,0xfff2b0,1),at,new V,.18,16,0);
-  for(let i=0;i<16;i++)bit(...ball(R(.7,1.4),[0xff7a18,0xffb52e,0xd83a10][i%3],.95),at,new V(R(-7,7),R(0,9),R(-7,7)),R(.3,.7),2.2,0);
-  for(let i=0;i<14;i++)bit(...ball(R(.5,1),0x38342e,.75),at,new V(R(-3,3),R(1,6),R(-3,3)),R(1.2,2.4),1,0);
+  const K=R(.85,1.25),RV=()=>new V(R(-1,1),R(-.3,1),R(-1,1));
+  // bright flash, hot fireball cloud, dark rolling smoke, ground shock ring, streaking sparks
+  spr('spark',at.clone().add(new V(0,.5,0)),new V,R(7,10)*K,.16,{add:1,grow:2});
+  const nf=7+(Math.random()*5|0);
+  for(let i=0;i<nf;i++){const d=RV(),sz=R(3.6,6.4)*K;spr('fire',at.clone().addScaledVector(d,R(.2,1.3)),d.clone().multiplyScalar(R(2,6)).setY(R(.5,5.5)),sz,R(.6,1.2),{add:1,grow:R(1,2),spin:R(-1.8,1.8),op:R(.7,1),c0:[0xfff0c0,0xffc060,0xffa030][i%3],c1:0xb02808,pop:.08,buoy:R(1,4)})}
+  const ns=9+(Math.random()*6|0);
+  for(let i=0;i<ns;i++){const d=RV();spr('smoke',at.clone().addScaledVector(d,R(.4,1.8)),d.clone().multiplyScalar(R(1,4)).setY(R(1.2,5)),R(3,6)*K,R(2.2,4.6),{grow:R(.5,1.1),spin:R(-.7,.7),op:R(.45,.75),buoy:R(.8,2.2),drag:.4,pop:.18})}
+  for(let i=0;i<6;i++)spr('smoke',at.clone().add(new V(R(-1.2,1.2),R(.2,1),R(-1.2,1.2))),new V(R(-1,1),R(3,7),R(-1,1)),R(2,3.5)*K,R(2,3.6),{grow:.6,spin:R(-.5,.5),op:.5,buoy:1.5,drag:.5,pop:.25,c0:0x6a625a,c1:0x3a3835});
+  for(let i=0;i<18;i++){const a=R(0,6.283),sp=R(6,16);spr('spark',at.clone(),new V(Math.cos(a)*sp,R(4,15),Math.sin(a)*sp),R(.35,.8),R(.5,1.2),{add:1,grav:16,drag:.9,grow:0,c0:0xffe9b0,c1:0xff5a10})}
+  if(p.y-gy(p.x,p.z)<3.5){const rg=new THREE.Mesh(new THREE.RingGeometry(.6,1,28),new THREE.MeshBasicMaterial({color:0xffd9a0,transparent:true,opacity:.5,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));
+    rg.rotation.x=-Math.PI/2;rg.position.set(at.x,gy(p.x,p.z)+.25,at.z);rg.scale.set(2,2,2);scene.add(rg);booms.push({o:rg,v:new V,life:.55,max:.55,grow:9*K,grav:0,base:.55})}
+  for(let i=0;i<10;i++)bit(...ball(R(.35,.8),0x38342e,.8),at,new V(R(-3,3),R(1,6),R(-3,3)),R(.8,1.6),.8,0);
   for(let i=0;i<24;i++)bit(new THREE.BoxGeometry(.22,.22,.22),glow(0x3b2e1e,1),at,new V(R(-11,11),R(5,15),R(-11,11)),R(.8,1.6),0,20);
   if(p.y-gy(p.x,p.z)<3.2)dig(p.x,p.z,R(2.9,3.6),R(.9,1.25));
   for(const b of solids.filter(b=>b.prop&&Math.hypot(b.prop.x-p.x,b.prop.z-p.z)<6))if(b.prop.fall===0)knock(b,Math.atan2(b.prop.x-p.x,b.prop.z-p.z),9);
@@ -1393,10 +1417,12 @@ function ordnance(dt){
     const metal=cars.some(c=>c!==q.tank&&!c.dead&&next.y-gy(c.x,c.z)<3&&Math.hypot(c.x-next.x,c.z-next.z)<(c.tank?2.6:1.9));
     if(h.d<len||metal||q.life<=0){explode(metal&&h.d>=len?next:h.point,q.by,q.tank);scene.remove(q.o);shells.splice(i,1);continue}
     a.copy(next);if((q.trail-=dt)<=0){q.trail=.025;bit(...ball(.22,0xbdb8ac,.6),a,new V(0,.5,0),.6,2,0)}}
-  for(let i=booms.length-1;i>=0;i--){const b=booms[i];b.life-=dt;if(b.life<=0){scene.remove(b.o);b.o.geometry.dispose();b.o.material.dispose();booms.splice(i,1);continue}
+  for(let i=booms.length-1;i>=0;i--){const b=booms[i];b.life-=dt;if(b.life<=0){scene.remove(b.o);if(!b.o.isSprite)b.o.geometry.dispose();b.o.material.dispose();booms.splice(i,1);continue}
     b.v.y-=b.grav*dt;b.o.position.addScaledVector(b.v,dt);const low=b.grav?gy(b.o.position.x,b.o.position.z)+.1:0;if(b.grav&&b.o.position.y<low){b.o.position.y=low;b.v.set(0,0,0)}
-    if(b.grow){b.v.multiplyScalar(Math.pow(.15,dt));b.o.scale.multiplyScalar(1+b.grow*dt*.5)}
-    b.o.material.opacity=Math.min(.95,b.base*b.life/b.max)}
+    if(b.grow){b.v.multiplyScalar(Math.pow(b.drag||.15,dt));b.o.scale.multiplyScalar(1+b.grow*dt*.5)}
+    if(b.o.isSprite){const u=1-b.life/b.max;b.v.y+=b.buoy*dt;b.o.material.rotation+=b.spin*dt;if(b.c0)b.o.material.color.copy(b.c0).lerp(b.c1,Math.min(1,u*1.4));
+      b.o.material.opacity=Math.min(1,b.base*(b.life/b.max)*(b.pop?Math.min(1,u/b.pop):1))}
+    else b.o.material.opacity=Math.min(.95,b.base*b.life/b.max)}
 }
 function clearOrdnance(){shells.forEach(q=>scene.remove(q.o));booms.forEach(b=>scene.remove(b.o));shells=[];booms=[];quake=0}
 
