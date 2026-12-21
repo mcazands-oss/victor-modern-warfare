@@ -678,6 +678,14 @@ function soldier(side,opt={}){
     [-.052,.052].forEach(x=>{ell(p,.019,0xe4ddd0,x,1.864,.131,1.2,.62,.5,8);ell(p,.0095,[0x3a2a18,0x35506a,0x1d140e,0x4a5a35][v],x,1.864,.141,1,1,.55,6);box(.062,.015,.022,hair,x,1.9,.134,p).rotation.z=x*(v%2?2.2:-1.6);box(.056,.009,.018,skin,x,1.882,.14,p);ell(p,.034,skin,x*2.86,1.84,-.005,.45,1,.75,8)});
     const nose=mesh(new THREE.ConeGeometry(.028+v*.002,.085,7),skin,0,1.83,.15,p);nose.rotation.x=-.18;ell(p,.022,skin,0,1.8,.155,1.25,.75,.9,8);
     box(.068,.013,.014,0x8a4b43,0,1.755,.137,p);box(.05,.009,.012,0xa96a5c,0,1.742,.134,p);
+    {const sd=new THREE.Color(skin).multiplyScalar(.8).getHex(),lip=[0x9a5a50,0x8a4b43,0xa4685a,0x6a3c34][v];
+      ell(p,.052,skin,0,1.718,.075,1.25,.75,1,12);[-1,1].forEach(s=>{ell(p,.03,skin,s*.07,1.797,.1,1,.7,.45,10);
+        ell(p,.0055,0x050505,s*.052,1.864,.1458,1,1,.6,6);ell(p,.0028,0xffffff,s*.052+.004,1.868,.1478,1,1,.6,5);
+        box(.05,.005,.01,sd,s*.052,1.845,.1385,p);
+        ell(p,.0075,0x2a1710,s*.014,1.793,.1665,1,.7,.7,6);ell(p,.014,skin,s*.03,1.797,.156,1,.7,.7,6)});
+      box(.052,.006,.013,0x3a1c18,0,1.754,.1405,p);box(.06,.011,.014,lip,0,1.762,.138,p);ell(p,.03,lip,0,1.743,.136,1.3,.38,.5,8);
+      ell(p,.01,sd,0,1.708,.14,1.6,.5,.5,6);
+      if(!opt.plain&&(v===0||v===3))ell(p,.108,sd,0,1.762,.02,1.04,.6,1.02,14)}
     if(!opt.plain&&(v===1||v===2))[-.03,.03].forEach(x=>ell(p,.022,hair,x,1.773,.139,1.7,.55,.55,8));
     if(!opt.plain&&v===2)ell(p,.098,0x5b4536,0,1.755,.032,1.09,.66,1.02,14);
     if(!opt.plain&&v===2){box(.068,.013,.014,0x8a4b43,0,1.753,.14,p)}
@@ -3614,10 +3622,10 @@ function airBuild(){const A=ARENAS.air,[cx,cz]=A.c,n0=arN0();
 // 3) Old Village: mud-brick houses around a market square
 function hut(x,z,ry,r){const wall=[0xb89a6a,0xa88a5c,0xc4a878][Math.floor(R(0,3))],th=[0xc8a850,0xb09040,0x9a7e3a][Math.floor(R(0,3))];
   arPut(x,z,g=>{cyl(r,r*1.04,2.3,wall,0,1.15,0,g,16);cyl(r*1.06,r*1.06,.18,0x8a7048,0,2.3,0,g,16);
-    const rf=cyl(.12,r*1.55,r*1.25,th,0,2.3+r*.62,0,g,16);for(let i=0;i<9;i++){const a=i*.7;box(.06,.06,r*1.2,0x6a5028,Math.cos(a)*r*.7,2.3+r*.55,Math.sin(a)*r*.7,g).rotation.set(0,-a,.85)}
+    const rf=cyl(.12,r*1.55,r*1.25,th,0,2.3+r*.62,0,g,16);for(let i=1;i<4;i++){const k=1-i*.24;cyl(r*1.55*k+.02,r*1.55*k+.05,.07,0x8a6a2e,0,2.3+r*1.25*(1-k)+.04,0,g,16)}
     box(.08,.5,.08,0x4a3826,0,2.3+r*1.3,0,g);
     box(.9,1.5,.12,0x2a1c10,0,.75,r*1.0,g);box(1.1,.12,.2,0x5a4028,0,1.55,r*1.02,g);
-    for(let i=0;i<5;i++){const a=i*1.25+.5;box(.35,.05,.05,0x8a7048,Math.cos(a)*r*.99,1.2+(i%2)*.4,Math.sin(a)*r*.99,g)}},ry,[r*2.1,2.6,r*2.1])}
+    cyl(r*1.07,r*1.07,.1,0x7a6038,0,.08,0,g,16)},ry,[r*2.1,2.6,r*2.1])}
 function villageBuild(){const A=ARENAS.village,[cx,cz]=A.c,n0=arN0();
   arGround(cx,cz,150,114,0xb09a6c);for(let i=0;i<30;i++)arPatch(cx+R(-56,56),cz+R(-40,40),R(2,8),R(2,6),0x9a8658,.012);
   arPatch(cx,cz,30,30,0xa89260,.014);arPatch(cx,cz,100,6,0x8f7c52,.014);arPatch(cx,cz,6,84,0x8f7c52,.016);
