@@ -152,7 +152,7 @@ body.paused #jungle,body.paused #deep{display:none!important}
 </style>
 <div id="duel" class="screen"><h2>1v1</h2><p id="dmsg" style="min-height:1.4em;color:#e6b45a"></p>
 <div id="dmain" style="display:none;flex-direction:column;align-items:center;gap:8px"><button id="dstart">Start match</button><button id="djoin">Join match</button><button id="dback">Back</button></div>
-<div id="dhost" style="display:none;flex-direction:column;align-items:center;gap:8px"><p>Pick the map</p><div><button id="dtown" class="on">Town</button><button id="dfire">Firebase</button></div><button id="dcreate">Create match</button>
+<div id="dhost" style="display:none;flex-direction:column;align-items:center;gap:8px"><p>Pick the map</p><div><button id="dtown" class="on">Town</button><button id="dfire">Firebase</button></div><label>Play to <select id="dto" style="font:700 18px Arial;padding:4px 8px"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select> takedowns</label><button id="dcreate">Create match</button>
 <div id="dwait" style="display:none"><p>Tell your friend this code:</p><div id="dcode" style="font:800 56px/1.1 Arial;letter-spacing:.2em"></div><p>They press 1v1, then Join match.</p></div><button id="dback2">Cancel</button></div>
 <div id="djoinp" style="display:none;flex-direction:column;align-items:center;gap:8px"><p>Enter your friend's 4 letter code</p><input id="dtype" maxlength="4" autocomplete="off" spellcheck="false" style="font:800 40px Arial;width:6em;text-align:center;text-transform:uppercase;letter-spacing:.2em"><button id="dgo">Join</button><button id="dback3">Back</button></div></div>
 <style>#duel button.on{outline:3px solid #ff6a1a}#menu #modes #duelb{background-image:linear-gradient(150deg,#3a2616 0,#16221b 55%,#2e2a14 100%)}#duel button{padding:10px 22px;font:700 18px Arial,sans-serif;cursor:pointer}</style>
@@ -3497,7 +3497,7 @@ $('nml').onclick=()=>{$('campaign').style.display='none';$('namer').style.displa
   tm={time:420,nml:true,team:look.side?1:0,base:[[nmTx(360,-1),360],[nmTx(360,1),360]]};reset();me.team=tm.team;scene.add(me.g);me.g.visible=true;me.body.rotation.set(0,0,0);me.body.position.set(0,0,0);me.legs.forEach(l=>l.rotation.set(0,0,0));
   for(const o of document.querySelectorAll('.bar'))void o;document.body.classList.remove('cine');$('cine').style.display='none';intro=null;state='play';keys={};$('menu').style.display='none';lock()};
 // ───── 1v1 over the internet: two players, peer to peer (PeerJS), Town or Firebase ─────
-const DUEL_TO=5,NETP='victor-mw-';
+let DUEL_TO=5;const NETP='victor-mw-';
 function seeded(f,seed){const o=Math.random;let s=seed|0;Math.random=()=>{s=s+0x6D2B79F5|0;let q=Math.imul(s^s>>>15,1|s);q=q+Math.imul(q^q>>>7,61|q)^q;return((q^q>>>14)>>>0)/4294967296};try{f()}finally{Math.random=o}}
 function netClose(){const c=net.conn,p=net.peer;net={on:false};try{c&&c.close()}catch(e){}try{p&&p.destroy()}catch(e){}}
 function netSend(o){try{net.conn&&net.conn.open&&net.conn.send(o)}catch(e){}}
@@ -3506,22 +3506,22 @@ function withPeer(ok,bad){if(window.Peer)return ok();const s=document.createElem
 const dmsg=t=>{$('dmsg').textContent=t};
 let dMap='town';
 function duelPanel(which){for(const id of['dmain','dhost','djoinp'])$(id).style.display=id===which?'flex':'none';$('duel').style.display='flex';dmsg('')}
-function duelHost(map){netClose();dmsg('Connecting…');
-  withPeer(()=>{const code=String.fromCharCode(...Array.from({length:4},()=>65+(Math.random()*26|0))),peer=new Peer(NETP+code);net={on:false,host:true,peer,map,code,oppName:'Opponent'};
+function duelHost(map,to){netClose();dmsg('Connecting…');
+  withPeer(()=>{const code=String.fromCharCode(...Array.from({length:4},()=>65+(Math.random()*26|0))),peer=new Peer(NETP+code);net={on:false,host:true,peer,map,to,code,oppName:'Opponent'};
     peer.on('open',()=>{$('dcode').textContent=code;$('dwait').style.display='block';dmsg('Waiting for your friend to join…')});
-    peer.on('error',e=>{if(e&&e.type==='unavailable-id')duelHost(map);else dmsg('Could not set up the match ('+((e&&e.type)||'error')+'). Try again, or use the Vercel link.')});
+    peer.on('error',e=>{if(e&&e.type==='unavailable-id')duelHost(map,to);else dmsg('Could not set up the match ('+((e&&e.type)||'error')+'). Try again, or use the Vercel link.')});
     peer.on('connection',c=>{if(net.conn){try{c.close()}catch(e){}return}net.conn=c;duelWire(c)})},()=>dmsg('Could not reach the match service. Check your connection.'))}
 function duelJoin(code){code=(code||'').toUpperCase().replace(/[^A-Z]/g,'');if(code.length!==4){dmsg('Enter the 4 letter code.');return}netClose();dmsg('Joining…');
   withPeer(()=>{const peer=new Peer();net={on:false,host:false,peer,oppName:'Opponent'};
     peer.on('open',()=>{const c=peer.connect(NETP+code,{reliable:true});net.conn=c;duelWire(c);setTimeout(()=>{if(net.conn===c&&!net.on&&!c.open)dmsg('No match found with that code.')},12000)});
     peer.on('error',e=>dmsg(e&&e.type==='peer-unavailable'?'No match found with that code.':'Could not join ('+((e&&e.type)||'error')+'). Try again, or use the Vercel link.'))},()=>dmsg('Could not reach the match service. Check your connection.'))}
 function duelWire(c){
-  const hi=()=>{netSend({t:'hello',name:look.name||'Player'});if(net.host){netSend({t:'go',map:net.map});startDuel(net.map,0)}};
+  const hi=()=>{netSend({t:'hello',name:look.name||'Player'});if(net.host){netSend({t:'go',map:net.map,to:net.to});startDuel(net.map,0,net.to)}};
   c.open?hi():c.on('open',hi);
   c.on('data',netRecv);c.on('close',()=>{if(net.conn===c)duelLost()});c.on('error',()=>{})}
 function duelLost(){if(tm&&tm.duel&&!tm.over&&state==='play'){tm.k[me.team]=DUEL_TO;tm.forfeit=1;duelEnd()}else if($('duel').style.display==='flex')dmsg('Your friend left.')}
-function startDuel(map,team){
-  net.on=true;net.acc=0;net.last=null;net.sd=0;
+function startDuel(map,team,to){
+  DUEL_TO=Math.max(1,Math.min(10,Math.round(+to)||5));net.on=true;net.acc=0;net.last=null;net.sd=0;
   for(const id of['campaign','namer','custom','home','duel'])$(id).style.display='none';$('nick').blur();music();ac&&ac.state==='suspended'&&ac.resume();
   if(touchOn){try{const f=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();f&&f.catch(()=>{})}catch(e){}}
   DEEP=false;NMC=false;
@@ -3530,7 +3530,7 @@ function startDuel(map,team){
   document.body.classList.remove('cine');$('cine').style.display='none';intro=null;state='play';keys={};$('menu').style.display='none';lock()}
 function netRecv(m){if(!m||!net.on&&m.t!=='hello'&&m.t!=='go')return;const rem=net.rem;
   if(m.t==='hello'){net.oppName=String(m.name||'Opponent').slice(0,16);if(net.rem)net.rem.name=net.oppName}
-  else if(m.t==='go'){if(!net.host)startDuel(m.map,1)}
+  else if(m.t==='go'){if(!net.host)startDuel(m.map,1,m.to)}
   else if(m.t==='s'){net.last=m;if(rem){if(m.a&&!rem.dead&&!rem.rag){rem.hp=0;rem.dead=.001}else if(!m.a&&rem.dead&&tm&&!tm.over)tmRevive(rem)}}
   else if(m.t==='f'&&rem&&m.a&&m.b){const a=new V(...m.a),b=new V(...m.b),d=b.clone().sub(a).normalize();tracer(a.clone().addScaledVector(d,1.2),b);bang(Math.hypot(a.x-me.x,a.z-me.z));rem.kick=1}
   else if(m.t==='hit'&&rem&&state==='play'&&!me.dead&&+m.n>0)hurt(me,Math.min(150,+m.n),rem);
@@ -3548,10 +3548,10 @@ function duelEnd(){tm.over=true;state='over';document.exitPointerLock&&document.
   setTimeout(()=>{if(!tm||state!=='over')return;$('menu').style.display='flex';$('menu').querySelector('h1').textContent=w?'YOU WIN':'YOU LOSE';
     $('sub').textContent=tm.forfeit?'Your opponent left the match.':`1v1 final: you ${tm.k[me.team]}, ${net.oppName||'opponent'} ${tm.k[1-me.team]}.`;$('play').textContent='Battle Royale';$('home').style.display=''},1500)}
 $('duelb').onclick=()=>duelPanel('dmain');
-$('dstart').onclick=()=>{dMap='town';$('dtown').classList.add('on');$('dfire').classList.remove('on');$('dwait').style.display='none';$('dcreate').style.display='';duelPanel('dhost')};
+$('dstart').onclick=()=>{dMap='town';$('dtown').classList.add('on');$('dfire').classList.remove('on');$('dwait').style.display='none';$('dcreate').style.display='';$('dto').disabled=false;duelPanel('dhost')};
 $('dtown').onclick=()=>{dMap='town';$('dtown').classList.add('on');$('dfire').classList.remove('on')};
 $('dfire').onclick=()=>{dMap='fire';$('dfire').classList.add('on');$('dtown').classList.remove('on')};
-$('dcreate').onclick=()=>{$('dcreate').style.display='none';duelHost(dMap)};
+$('dcreate').onclick=()=>{$('dcreate').style.display='none';$('dto').disabled=true;duelHost(dMap,+$('dto').value||5)};
 $('djoin').onclick=()=>duelPanel('djoinp');
 $('dgo').onclick=()=>duelJoin($('dtype').value);
 $('dtype').addEventListener('keydown',e=>e.stopPropagation());$('dtype').addEventListener('keyup',e=>e.stopPropagation());
